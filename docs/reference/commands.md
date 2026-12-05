@@ -57,7 +57,7 @@ Settings that only touch your own config (a theme, the bar, the font) act at onc
 
 **Develop**: [`boxlang`](#bxrig-boxlang), [`editor`](#bxrig-editor), [`db`](#bxrig-db), [`containers`](#bxrig-containers), [`vm`](#bxrig-vm), [`android`](#bxrig-android), [`boxy`](#bxrig-boxy), [`ai`](#bxrig-ai), [`mcp`](#bxrig-mcp), [`skills`](#bxrig-skills)
 
-**Everyday tools**: [`screenshot`](#bxrig-screenshot), [`qr`](#bxrig-qr), [`share`](#bxrig-share), [`record`](#bxrig-record), [`media`](#bxrig-media), [`browser`](#bxrig-browser), [`files`](#bxrig-files), [`webcam`](#bxrig-webcam), [`clipboard`](#bxrig-clipboard), [`emoji`](#bxrig-emoji), [`forcequit`](#bxrig-forcequit), [`window`](#bxrig-window), [`overview`](#bxrig-overview), [`quicklook`](#bxrig-quicklook), [`dictation`](#bxrig-dictation), [`announce`](#bxrig-announce), [`events`](#bxrig-events), [`timer`](#bxrig-timer), [`airplane`](#bxrig-airplane), [`usb`](#bxrig-usb), [`downloads`](#bxrig-downloads), [`strata`](#bxrig-strata), [`gpu`](#bxrig-gpu), [`input`](#bxrig-input), [`audio`](#bxrig-audio), [`bluetooth`](#bxrig-bluetooth), [`wifi`](#bxrig-wifi), [`airplay`](#bxrig-airplay)
+**Everyday tools**: [`screenshot`](#bxrig-screenshot), [`qr`](#bxrig-qr), [`share`](#bxrig-share), [`record`](#bxrig-record), [`media`](#bxrig-media), [`browser`](#bxrig-browser), [`files`](#bxrig-files), [`webcam`](#bxrig-webcam), [`clipboard`](#bxrig-clipboard), [`emoji`](#bxrig-emoji), [`forcequit`](#bxrig-forcequit), [`window`](#bxrig-window), [`overview`](#bxrig-overview), [`quicklook`](#bxrig-quicklook), [`dictation`](#bxrig-dictation), [`announce`](#bxrig-announce), [`events`](#bxrig-events), [`timer`](#bxrig-timer), [`admin`](#bxrig-admin), [`network`](#bxrig-network), [`airplane`](#bxrig-airplane), [`usb`](#bxrig-usb), [`downloads`](#bxrig-downloads), [`strata`](#bxrig-strata), [`gpu`](#bxrig-gpu), [`input`](#bxrig-input), [`audio`](#bxrig-audio), [`bluetooth`](#bxrig-bluetooth), [`wifi`](#bxrig-wifi), [`airplay`](#bxrig-airplay)
 
 ## Start here
 
@@ -986,6 +986,10 @@ bxrig power profile [performance|balanced|saver]
 bxrig power lid [battery|ac] suspend|hibernate|lock|ignore [--yes]
 bxrig power hibernate [--yes]
 bxrig power charge-limit [PERCENT|off|status] [--yes]
+bxrig power charge-start [PERCENT|status] [--yes] [--dry-run] [--json]
+bxrig power charge-once [on|off|status] [--yes] [--dry-run] [--json]
+bxrig power history [status|sample|clear|export json|csv] [--yes] [--json]
+bxrig power automation [status|on|off|run|set KEY VALUE] [--yes] [--json]
 bxrig power setup [--yes] [--force]
 bxrig power doctor [--json]
 ```
@@ -2226,6 +2230,51 @@ bxrig timer status --json
 
 > One timer at a time; starting another replaces it. The state is one file with the start time, so nothing runs in the background. DURATION is 25m, 1h30m, 90s, 1:30 (minutes and seconds) or a bare number of minutes. A countdown that ends sends one notice the next time something asks for the status (the island does).
 
+### `bxrig admin` {#bxrig-admin}
+
+The one door for administrator actions: whether a password is needed, and running a bxrig command with the password a screen collected.
+
+```text
+bxrig admin [status] [--json]
+bxrig admin run [--password-file=FILE] --do=COMMAND [--json]
+```
+
+Changes the system: needs `--yes`. Without it you get the plan (exit 2); `--dry-run` shows it and exits 0.
+
+```bash
+bxrig admin status --json
+bxrig admin run --password-file=$XDG_RUNTIME_DIR/pw --do="power charge-limit 80 --yes"
+```
+
+> `admin run` runs `bxrig COMMAND` (never `admin` itself, never another program). The password is read from the first line of the file, checked with sudo, passed to the command's own sudo calls through a helper that is deleted when it ends, and the file is deleted at once. Without --password-file it runs the command directly and exits 4 when sudo would ask for a password. Exit 4 for a wrong password.
+
+### `bxrig network` {#bxrig-network}
+
+Wi-Fi, Ethernet, hotspot and speed through NetworkManager, for the Network panel and the bar buttons.
+
+```text
+bxrig network [status] [--json]
+bxrig network list [--rescan] [--json]
+bxrig network speed [--json]
+bxrig network join SSID [--password-file=FILE] [--hidden] [--yes] [--dry-run] [--json]
+bxrig network forget SSID [--yes] [--dry-run] [--json]
+bxrig network disconnect SSID|ethernet [--yes] [--dry-run] [--json]
+bxrig network auto SSID on|off [--yes] [--dry-run] [--json]
+bxrig network metered SSID on|off [--yes] [--dry-run] [--json]
+bxrig network radio on|off [--yes] [--dry-run] [--json]
+bxrig network hotspot on|off|status [--ssid=NAME] [--password-file=FILE] [--yes] [--dry-run] [--json]
+```
+
+Changes the system: needs `--yes`. Without it you get the plan (exit 2); `--dry-run` shows it and exits 0.
+
+```bash
+bxrig network status --json
+bxrig network list --rescan
+bxrig network join Home-5G --password-file=~/.secrets/wifi --yes
+```
+
+> Read commands change nothing. join, forget, auto, metered, radio and hotspot on or off show their plan and need --yes. Status carries the band, address, gateway, DNS, the VPN in use, whether a sign-in page is waiting (captive), the Ethernet link and the hotspot. speed shows the last result of `bxrig system speedtest network`.
+
 ### `bxrig airplane` {#bxrig-airplane}
 
 Airplane mode: block or unblock every radio (Wi-Fi, Bluetooth, mobile).
@@ -2336,25 +2385,47 @@ bxrig input layouts menu
 
 ### `bxrig audio` {#bxrig-audio}
 
-Sound server status: outputs, inputs, volumes and the defaults.
+Sound: outputs, inputs, volumes, per-app mixing, the equalizer and the quality settings.
 
 ```text
 bxrig audio status [--json]
+bxrig audio devices|apps [--json]
+bxrig audio default sink|source NAME [--yes] [--dry-run] [--json]
+bxrig audio volume [sink|source] PERCENT [--yes] [--dry-run] [--json]
+bxrig audio mute [sink|source] [on|off|toggle] [--yes] [--dry-run] [--json]
+bxrig audio app ID volume PERCENT [--yes] [--dry-run] [--json]
+bxrig audio app ID mute [on|off|toggle] [--yes] [--dry-run] [--json]
+bxrig audio app ID route SINK [--yes] [--dry-run] [--json]
+bxrig audio eq [status]|on|off|preset NAME [--yes] [--dry-run] [--json]
+bxrig audio eq band N DB|preamp DB [--value=DB] [--yes] [--dry-run] [--json]
+bxrig audio advanced [get] [--json]
+bxrig audio advanced set boost|echo on|off [--yes] [--dry-run] [--json]
+bxrig audio advanced set balance N|rate HZ|latency low|balanced|smooth [--value=N] [--yes] [--dry-run] [--json]
 ```
+
+Changes the system: needs `--yes`. Without it you get the plan (exit 2); `--dry-run` shows it and exits 0.
 
 ```bash
 bxrig audio status
-bxrig audio status --json
+bxrig audio devices --json
+bxrig audio default sink alsa_output.pci-0000_00_1f.3.analog-stereo --yes
+bxrig audio mute toggle --yes
+bxrig audio eq preset bass --yes
 ```
 
-> Read only, through `pactl`. Volume and mixing are in the bar panel (Super+Ctrl+A) and in the terminal mixer in the Hardware menu. Exit 4 when `pactl` is missing or no sound server answers.
+> Read commands change nothing, through `pactl`. Every change shows its plan and needs --yes. PERCENT is 0 to 150. The equalizer and the quality settings are saved in ~/.config/bxrig/audio.json and written as PipeWire drop-ins in ~/.config/pipewire/pipewire.conf.d (bxrig-eq.conf, bxrig-quality.conf, bxrig-echo.conf); applying one restarts PipeWire. Presets: flat, bass, vocal, treble, movie. The Volume panel and the bar volume button use these. Exit 4 when `pactl` is missing or no sound server answers.
 
 ### `bxrig bluetooth` {#bxrig-bluetooth}
 
 Bluetooth status (the service, the adapter and the paired devices) and the resume fix for mice that stop responding after suspend.
 
 ```text
-bxrig bluetooth status [--json] | bluetooth resume-fix [on|off|status] [--yes] [--dry-run] [--json]
+bxrig bluetooth status [--json]
+bxrig bluetooth list [--json]
+bxrig bluetooth connect|disconnect|forget|pair|trust|untrust ADDRESS [--yes] [--dry-run] [--json]
+bxrig bluetooth rename ADDRESS NAME [--yes] [--dry-run] [--json]
+bxrig bluetooth power|scan on|off [--yes] [--dry-run] [--json]
+bxrig bluetooth resume-fix [on|off|status] [--yes] [--dry-run] [--json]
 ```
 
 Changes the system: needs `--yes`. Without it you get the plan (exit 2); `--dry-run` shows it and exits 0.
@@ -2366,7 +2437,7 @@ bxrig bluetooth resume-fix
 bxrig bluetooth resume-fix on --yes
 ```
 
-> Read only, through `bluetoothctl` and `systemctl`. Pairing is in the bar panel (Super+Ctrl+B) and in the terminal UI in the Hardware menu. Exit 4 when `bluetoothctl` is missing.
+> status and list read only, through `bluetoothctl` and `systemctl`; list adds each device's kind, trust and battery. The changes (connect, disconnect, forget, pair, trust, rename, power, scan) show their plan and need --yes; rename sets the device alias through busctl. The Bluetooth panel and the bar button use these. Exit 4 when `bluetoothctl` is missing.
 
 ### `bxrig wifi` {#bxrig-wifi}
 
